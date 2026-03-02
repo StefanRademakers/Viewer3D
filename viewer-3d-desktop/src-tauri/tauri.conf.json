@@ -1,0 +1,46 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Viewer3D Desktop",
+  "version": "0.1.0",
+  "identifier": "com.mediavibe.viewer3d.desktop",
+  "build": {
+    "beforeDevCommand": "npm run sync:viewer",
+    "beforeBuildCommand": "npm run sync:viewer",
+    "frontendDist": "../app"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Viewer3D Desktop",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 960,
+        "minHeight": 640,
+        "resizable": true,
+        "theme": "Dark"
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "windows": {
+      "nsis": {
+        "installMode": "perMachine"
+      }
+    },
+    "fileAssociations": [
+      {
+        "ext": ["glb"],
+        "name": "GLB Model",
+        "description": "glTF Binary Model",
+        "role": "Viewer",
+        "mimeType": "model/gltf-binary"
+      }
+    ]
+  }
+}

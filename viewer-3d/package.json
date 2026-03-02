@@ -1,0 +1,19 @@
+{
+  "name": "viewer-3d",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Standalone <viewer-3d> web component bundle",
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --format=iife --target=es2019 --global-name=Viewer3D --minify --outfile=dist/viewer-3d.v0.1.0.js",
+    "build:debug": "esbuild src/index.ts --bundle --format=iife --target=es2019 --global-name=Viewer3D --outfile=dist/viewer-3d.v0.1.0.js",
+    "build:watch": "esbuild src/index.ts --bundle --format=iife --target=es2019 --global-name=Viewer3D --outfile=dist/viewer-3d.v0.1.0.js --watch"
+  },
+  "dependencies": {
+    "three": "^0.181.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.183.1",
+    "esbuild": "^0.25.10",
+    "typescript": "^5.9.2"
+  }
+}

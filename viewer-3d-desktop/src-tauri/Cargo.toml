@@ -1,0 +1,21 @@
+[package]
+name = "viewer_3d_desktop"
+version = "0.1.0"
+description = "Viewer3D Desktop"
+authors = ["Viewer3D"]
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+base64 = "0.22"
+serde_json = "1"
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

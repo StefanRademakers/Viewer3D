@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Viewer3D Desktop</title>
+  <style>
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      background: #0f1115;
+      color: #e8e8e8;
+      font: 400 13px/1.4 "Segoe UI", Tahoma, sans-serif;
+      overflow: hidden;
+    }
+    viewer-3d {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      --viewer-radius: 0px;
+      --viewer-border: #1f232a;
+    }
+  </style>
+</head>
+<body>
+  <viewer-3d
+    ui="full"
+    render-mode="original" 
+    toolbar-side="right"
+    toolbar-vertical="center" 
+    background-blur="0.9" 
+    env="studio" 
+    env-strength="1" 
+    env-rotation="0"
+    env-options='[
+      {"id":"studio","label":"Studio","hdr":"./world/studio.exr","preview":"./world/studio.webp"},
+      {"id":"night","label":"Night","hdr":"./world/night.exr","preview":"./world/night.webp"},
+      {"id":"city","label":"City","hdr":"./world/city.exr","preview":"./world/city.webp"},
+      {"id":"courtyard","label":"Courtyard","hdr":"./world/courtyard.exr","preview":"./world/courtyard.webp"},
+      {"id":"forest","label":"Forest","hdr":"./world/forest.exr","preview":"./world/forest.webp"},
+      {"id":"interior","label":"Interior","hdr":"./world/interior.exr","preview":"./world/interior.webp"},
+      {"id":"sunrise","label":"Sunrise","hdr":"./world/sunrise.exr","preview":"./world/sunrise.webp"},
+      {"id":"sunset","label":"Sunset","hdr":"./world/sunset.exr","preview":"./world/sunset.webp"}
+    ]'>
+  </viewer-3d>
+  <script src="./viewer-3d.v0.1.0.js"></script>
+  <script>
+    (function () {
+      const viewer = document.querySelector("viewer-3d");
+      const DEFAULT_MODEL_SRC = "./assets/suzanne.glb";
+      const tauriInvoke =
+        (window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke) ||
+        (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke);
+      let lastObjectUrl = null;
+      let currentModelPath = "";
+
+      function blobToBase64(blob) {
+        return new Promise(function (resolve, reject) {
+          const reader = new FileReader();
+          reader.onloadend = function () {
+            const dataUrl = String(reader.result || "");
+            const comma = dataUrl.indexOf(",");
+            if (comma < 0) {
+              reject(new Error("Invalid data URL."));
+              return;
+            }
+            resolve(dataUrl.slice(comma + 1));
+          };
+          reader.onerror = function () {
+            reject(reader.error || new Error("FileReader failed."));
+          };
+          reader.readAsDataURL(blob);
+        });
+      }
+
+      async function openGlbPath(path) {
+        if (!viewer || !path) return;
+        if (!tauriInvoke) {
+          console.error("[viewer-3d-desktop] Tauri invoke bridge not found.");
+          return;
+        }
+        try {
+          const base64 = await tauriInvoke("read_file_base64", { path });
+          const binary = atob(base64);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+          const blob = new Blob([bytes], { type: "model/gltf-binary" });
+          if (lastObjectUrl) URL.revokeObjectURL(lastObjectUrl);
+          lastObjectUrl = URL.createObjectURL(blob);
+          viewer.setAttribute("src", lastObjectUrl);
+          currentModelPath = path;
+          document.title = "Viewer3D Desktop - " + path.split(/[/\\]/).pop();
+        } catch (error) {
+          console.error("[viewer-3d-desktop] Failed to open associated file:", error);
+        }
+      }
+
+      async function saveScreenshotNextToModel() {
+        if (!viewer || !tauriInvoke) return;
+        if (!currentModelPath) {
+          console.warn("[viewer-3d-desktop] No opened external model path to save next to.");
+          return;
+        }
+        try {
+          const rect = viewer.getBoundingClientRect();
+          const width = Math.max(32, Math.floor(rect.width));
+          const height = Math.max(32, Math.floor(rect.height));
+          const blob = await viewer.captureThumbnail({
+            width,
+            height,
+            type: "image/png",
+            quality: 0.92
+          });
+          const imageBase64 = await blobToBase64(blob);
+          const savedPath = await tauriInvoke("save_thumbnail_next_to_model", {
+            modelPath: currentModelPath,
+            imageBase64,
+            extension: "png"
+          });
+          console.log("[viewer-3d-desktop] Saved thumbnail:", savedPath);
+        } catch (error) {
+          console.error("[viewer-3d-desktop] Failed to save thumbnail:", error);
+        }
+      }
+
+      window.__viewer3dOpenLaunchFile = openGlbPath;
+
+      // Avoid showing a fallback model when launched from file association.
+      const launchFile = window.__VIEWER3D_LAUNCH_FILE__ ? String(window.__VIEWER3D_LAUNCH_FILE__) : "";
+      if (launchFile) openGlbPath(launchFile);
+      else viewer.setAttribute("src", DEFAULT_MODEL_SRC);
+
+      window.addEventListener("viewer3d-open-file", function (event) {
+        if (!event || !event.detail) return;
+        openGlbPath(String(event.detail));
+      });
+
+      window.addEventListener("keydown", function (event) {
+        if (!event || !event.ctrlKey || event.key.toLowerCase() !== "p") return;
+        event.preventDefault();
+        event.stopPropagation();
+        saveScreenshotNextToModel();
+      }, true);
+    })();
+  </script>
+</body>
+</html>

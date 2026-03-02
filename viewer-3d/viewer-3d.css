@@ -1,0 +1,20 @@
+viewer-3d {
+  --viewer-bg: radial-gradient(circle at 24% 0%, #222 0%, #171717 58%, #111 100%);
+  --viewer-border: #333;
+  --viewer-text: #e8e8e8;
+  --viewer-muted: #9f9f9f;
+  --viewer-radius: 14px;
+  display: block;
+  width: 640px;
+  height: 420px;
+  max-width: 100%;
+}
+
+viewer-3d::part(root) {
+  box-shadow: 0 20px 40px -26px rgba(0, 0, 0, 0.7);
+}
+
+viewer-3d::part(status) code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: #d0d0d0;
+}

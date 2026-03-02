@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>viewer-3d test</title>
+  <link rel="stylesheet" href="./viewer-3d.css">
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 24px;
+      background: linear-gradient(160deg, #131313, #3a3a3a 48%, #1f1f1f);
+      color: #e8f0ff;
+      font: 400 15px/1.45 "Segoe UI", Tahoma, sans-serif;
+    }
+
+    main {
+      width: min(1120px, 100%);
+      margin: 0 auto;
+      display: grid;
+      gap: 18px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.3rem, 2.4vw, 1.9rem);
+    }
+
+    p {
+      margin: 0;
+      color: #bdcce4;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      border: 1px solid #34425f;
+      background: rgba(10, 16, 27, 0.64);
+      padding: 12px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .title {
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    .hint {
+      font-size: 0.86rem;
+      color: #a7bbdb;
+    }
+
+    viewer-3d {
+      width: 100%;
+      height: 600px;
+      display: block;
+    }
+
+    @media (max-width: 760px) {
+      body {
+        padding: 12px;
+      }
+      viewer-3d {
+        height: 58vh;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>&lt;viewer-3d&gt; Test</h1>
+    <p>Two setups only: minimal viewer and full-featured viewer with HDRI environment controls.</p>
+
+    <section class="grid">
+      <!-- <article class="card">
+        <div class="title">Bare Bones</div>
+        <div class="hint">Only orbit + auto-fit from src.</div>
+        <viewer-3d src="./assets/model.glb" ui="minimal"></viewer-3d>
+      </article> -->
+
+      <article class="card">
+        <div class="title">Fully Featured</div>
+        <div class="hint">Home, environment, and render modes: original, unlit, normals, wireframe.</div>
+        <viewer-3d
+          src="./assets/suzanne.glb"
+          ui="full"
+          render-mode="original"
+           toolbar-side="right"
+           toolbar-vertical="center"
+          background-blur="0.9"
+          env="studio"
+          env-strength="1"
+          env-rotation="0"
+          env-options='[
+            {"id":"studio","label":"Studio","hdr":"./world/studio.exr","preview":"./world/studio.webp"},
+            {"id":"night","label":"Night","hdr":"./world/night.exr","preview":"./world/night.webp"},
+            {"id":"city","label":"City","hdr":"./world/city.exr","preview":"./world/city.webp"},
+            {"id":"courtyard","label":"Courtyard","hdr":"./world/courtyard.exr","preview":"./world/courtyard.webp"},
+            {"id":"forest","label":"Forest","hdr":"./world/forest.exr","preview":"./world/forest.webp"},
+            {"id":"interior","label":"Interior","hdr":"./world/interior.exr","preview":"./world/interior.webp"},
+            {"id":"sunrise","label":"Sunrise","hdr":"./world/sunrise.exr","preview":"./world/sunrise.webp"},
+            {"id":"sunset","label":"Sunset","hdr":"./world/sunset.exr","preview":"./world/sunset.webp"}
+          ]'></viewer-3d>
+      </article>
+    </section>
+  </main>
+
+  <script src="./dist/viewer-3d.v0.1.0.js"></script>
+</body>
+</html>
