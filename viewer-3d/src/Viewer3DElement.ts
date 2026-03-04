@@ -64,7 +64,7 @@ TEMPLATE.innerHTML = `
 .toolbar.center .mode-menu{top:50%;transform:translateY(-50%)}
 .mode-menu.open{display:flex}.mode-item{border:0;border-radius:7px;padding:7px 9px;background:transparent;color:var(--viewer-tool-text);font:600 12px/1.2 "Segoe UI",Tahoma,sans-serif;text-align:left;cursor:pointer}
 .mode-item.active{background:#3a3a3a}
-.env-panel{position:absolute;top:0;left:calc(100% + 8px);width:min(304px,calc(100vw - 32px));border:1px solid #292929;border-radius:16px;background:rgba(20,21,24,.98);box-shadow:0 18px 34px -16px rgba(0,0,0,.88);padding:12px;display:none;gap:11px;color:var(--viewer-text);font:500 12px/1.3 "Segoe UI",Tahoma,sans-serif;z-index:30}
+.env-panel{position:absolute;top:0;left:calc(100% + 8px);width:304px;max-width:304px;border:1px solid #292929;border-radius:16px;background:rgba(20,21,24,.98);box-shadow:0 18px 34px -16px rgba(0,0,0,.88);padding:12px;display:none;gap:11px;color:var(--viewer-text);font:500 12px/1.3 "Segoe UI",Tahoma,sans-serif;z-index:30}
 .toolbar.right .env-panel{left:auto;right:calc(100% + 8px)}
 .toolbar.center .env-panel{top:50%;transform:translateY(-50%)}
 .env-panel.open{display:grid}.env-head{display:flex;align-items:center;justify-content:space-between;font-weight:600;font-size:13px;line-height:1.1}.env-close{width:20px;height:20px;border:0;border-radius:6px;background:transparent;color:var(--viewer-muted);cursor:pointer;font-size:15px;line-height:1}.env-close:hover{color:#e5e5e5;background:rgba(255,255,255,.06)}
@@ -76,8 +76,8 @@ TEMPLATE.innerHTML = `
 .env-tile.active{border-radius:50%;box-shadow:0 0 0 2px rgba(220,220,220,.85)}
 .env-tile-fallback{position:absolute;inset:0;display:grid;place-items:center;padding:6px;font-size:10px;color:#d7d7d7;text-align:center;line-height:1.2}
 .env-empty{grid-column:1 / -1;color:var(--viewer-muted);font-size:11px;padding:6px 0}
-.range-row{display:grid;grid-template-columns:minmax(0,1fr) 56px;gap:8px;align-items:center}
-.range{width:100%;min-width:0;height:18px;appearance:none;-webkit-appearance:none;background:transparent;outline:none}
+.range-row{display:grid;grid-template-columns:1fr 56px;gap:8px;align-items:center;min-width:0}
+.range{width:100%;min-width:0;height:18px;appearance:none;-webkit-appearance:none;background:transparent;outline:none;touch-action:pan-x}
 .range:focus{outline:none}
 .range::-webkit-slider-runnable-track{height:4px;border-radius:999px;background:#404040;border:0;box-shadow:none}
 .range::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;margin-top:-5px;width:14px;height:14px;border-radius:50%;border:1px solid #c7c7c7;background:#d9d9d9;box-shadow:none}
@@ -106,6 +106,22 @@ TEMPLATE.innerHTML = `
 .info-empty{color:var(--viewer-muted);font-size:11px}
 .status{position:absolute;inset:0;display:grid;place-items:center;padding:16px;color:var(--viewer-text);background:linear-gradient(180deg,rgba(10,10,10,.45),rgba(10,10,10,.72));text-align:center;pointer-events:none;font:500 14px/1.4 "Segoe UI",Tahoma,sans-serif}
 .status[data-state="ready"]{display:none}.status small{display:block;margin-top:7px;color:var(--viewer-muted);font-size:12px}
+@media (pointer:coarse) and (max-width:900px){
+  .toolbar{gap:6px}
+  .tool{width:32px;height:32px;border-radius:9px}
+  .tool svg{width:18px;height:18px}
+  .mode-menu{min-width:112px}
+  .mode-item{padding:6px 8px;font-size:11px}
+  .env-panel{width:272px;max-width:272px;padding:10px;gap:9px;border-radius:14px}
+  .env-head{font-size:12px}
+  .field{gap:6px}
+  .field label{font-size:10px}
+  .env-grid{grid-template-columns:repeat(4,56px);grid-auto-rows:56px;gap:6px}
+  .env-tile{width:56px;height:56px}
+  .range-row{grid-template-columns:1fr 50px;gap:7px}
+  .number{padding:7px 8px;font-size:10px}
+  .info-panel{width:248px;padding:10px;gap:8px;border-radius:14px}
+}
 </style>
 <div class="root" part="root">
   <div class="canvas-wrap" part="canvas"></div>
@@ -382,6 +398,11 @@ export class Viewer3DElement extends HTMLElement {
     this.envRotationNumberEl.addEventListener("input", () => { this.envRotation = Number(this.envRotationNumberEl.value); });
     this.envAutoRotateEl.addEventListener("change", () => { this.autoRotate = this.envAutoRotateEl.checked; });
     this.envResetBtn.addEventListener("click", () => this.resetEnvironmentControls());
+    // Keep touch gestures inside panel controls from interfering with orbit gestures.
+    this.envPanelEl.addEventListener("pointerdown", (e) => e.stopPropagation());
+    this.envPanelEl.addEventListener("pointermove", (e) => e.stopPropagation());
+    this.envPanelEl.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
+    this.envPanelEl.addEventListener("touchmove", (e) => e.stopPropagation(), { passive: true });
     this.canvasWrap.addEventListener("dblclick", (e) => this.handleFocusPointer(e.clientX, e.clientY));
     this.canvasWrap.addEventListener("pointerdown", (e) => {
       if (e.pointerType !== "touch") return;

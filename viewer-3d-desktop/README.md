@@ -36,3 +36,4 @@ After installing the built app (NSIS installer), double-clicking a `.glb` should
 - Rust toolchain is required for Tauri builds.
 - Desktop app uses embedded static frontend files from `app/`.
 - Web project remains unchanged and can still be built independently.
+- Windows app/taskbar/association icon is taken from `src-tauri/icons/icon.ico`.

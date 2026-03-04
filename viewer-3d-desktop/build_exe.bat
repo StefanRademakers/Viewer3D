@@ -44,4 +44,3 @@ echo [desktop] Check: %CD%\src-tauri\target\release
 
 endlocal
 exit /b 0
-
