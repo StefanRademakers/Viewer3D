@@ -54,8 +54,10 @@ export function createScene(mount: HTMLElement): SceneBundle {
 
   let rafId = 0;
   let allowAutoRotate = true;
+  let frameUpdate: ((deltaSeconds: number) => void) | null = null;
   const tick = () => {
     const delta = clock.getDelta();
+    frameUpdate?.(delta);
     controls.autoRotate = allowAutoRotate && !isUserInteracting;
     controls.update();
     renderer.render(scene, camera);
@@ -90,6 +92,9 @@ export function createScene(mount: HTMLElement): SceneBundle {
     }
     return viewHelper.handleClick(event);
   }
+  function setFrameUpdate(update: ((deltaSeconds: number) => void) | null): void {
+    frameUpdate = update;
+  }
 
   function start(): void {
     if (rafId === 0) {
@@ -123,6 +128,7 @@ export function createScene(mount: HTMLElement): SceneBundle {
     setAmbientIntensity,
     setViewHelperVisible,
     handleViewHelperClick,
+    setFrameUpdate,
     updateSize,
     start,
     stop,

@@ -1,4 +1,4 @@
-import { CanvasTexture, FrontSide, Group, MathUtils, MeshBasicMaterial, MeshNormalMaterial, Raycaster, SRGBColorSpace, Vector2, Vector3, type Material, type Object3D, type Texture } from "three";
+import { AnimationMixer, Box3, CanvasTexture, FrontSide, Group, LoopRepeat, MathUtils, MeshBasicMaterial, MeshNormalMaterial, Raycaster, SRGBColorSpace, Vector2, Vector3, type AnimationAction, type AnimationClip, type Material, type Object3D, type Texture } from "three";
 import { loadEnvironmentMap } from "./environment";
 import { fitCameraToObject } from "./fit";
 import { loadGlb } from "./loader";
@@ -17,6 +17,11 @@ const GRADIENT_CENTER_COLOR = "#55585b";
 const GRADIENT_EDGE_COLOR = "#0e0e10";
 const INTEGER_FORMATTER = new Intl.NumberFormat("en-US");
 const gradientTextureCache = new Map<string, CanvasTexture>();
+const ICON_LIST = `<svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="currentColor"><path d="M280-600v-80h560v80H280Zm0 160v-80h560v80H280Zm0 160v-80h560v80H280ZM160-600q-17 0-28.5-11.5T120-640q0-17 11.5-28.5T160-680q17 0 28.5 11.5T200-640q0 17-11.5 28.5T160-600Zm0 160q-17 0-28.5-11.5T120-480q0-17 11.5-28.5T160-520q17 0 28.5 11.5T200-480q0 17-11.5 28.5T160-440Zm0 160q-17 0-28.5-11.5T120-320q0-17 11.5-28.5T160-360q17 0 28.5 11.5T200-320q0 17-11.5 28.5T160-280Z"/></svg>`;
+const ICON_EYE_ON = `<svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="currentColor"><path d="M607.5-372.5Q660-425 660-500t-52.5-127.5Q555-680 480-680t-127.5 52.5Q300-575 300-500t52.5 127.5Q405-320 480-320t127.5-52.5Zm-204-51Q372-455 372-500t31.5-76.5Q435-608 480-608t76.5 31.5Q588-545 588-500t-31.5 76.5Q525-392 480-392t-76.5-31.5ZM214-281.5Q94-363 40-500q54-137 174-218.5T480-800q146 0 266 81.5T920-500q-54 137-174 218.5T480-200q-146 0-266-81.5ZM480-500Zm207.5 160.5Q782-399 832-500q-50-101-144.5-160.5T480-720q-113 0-207.5 59.5T128-500q50 101 144.5 160.5T480-280q113 0 207.5-59.5Z"/></svg>`;
+const ICON_EYE_OFF = `<svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="currentColor"><path d="m644-428-58-58q9-47-27-88t-93-32l-58-58q17-8 34.5-12t37.5-4q75 0 127.5 52.5T660-500q0 20-4 37.5T644-428Zm128 126-58-56q38-29 67.5-63.5T832-500q-50-101-143.5-160.5T480-720q-29 0-57 4t-55 12l-62-62q41-17 84-25.5t90-8.5q151 0 269 83.5T920-500q-23 59-60.5 109.5T772-302Zm20 246L624-222q-35 11-70.5 16.5T480-200q-151 0-269-83.5T40-500q21-53 53-98.5t73-81.5L56-792l56-56 736 736-56 56ZM222-624q-29 26-53 57t-41 67q50 101 143.5 160.5T480-280q20 0 39-2.5t39-5.5l-36-38q-11 3-21 4.5t-21 1.5q-75 0-127.5-52.5T300-500q0-11 1.5-21t4.5-21l-84-82Zm319 93Zm-151 75Z"/></svg>`;
+const ICON_FRAME = `<svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="currentColor"><path d="M200-120q-33 0-56.5-23.5T120-200v-160h80v160h160v80H200Zm400 0v-80h160v-160h80v160q0 33-23.5 56.5T760-120H600ZM120-600v-160q0-33 23.5-56.5T200-840h160v80H200v160h-80Zm640 0v-160H600v-80h160q33 0 56.5 23.5T840-760v160h-80Z"/></svg>`;
+const ICON_PLAY = `<svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="currentColor"><path d="M320-200v-560l440 280-440 280Zm80-280Zm0 134 210-134-210-134v268Z"/></svg>`;
 
 function createGradientBackgroundTexture(centerColor: string, edgeColor: string): CanvasTexture {
   const key = `${centerColor}|${edgeColor}`;
@@ -96,6 +101,40 @@ TEMPLATE.innerHTML = `
 .toolbar.right .info-panel{left:auto;right:calc(100% + 8px)}
 .toolbar.center .info-panel{top:50%;transform:translateY(-50%)}
 .info-panel.open{display:grid}
+.outliner-group{position:relative}
+.outliner-panel{position:absolute;top:0;left:calc(100% + 8px);width:min(320px,calc(100vw - 32px));border:1px solid #292929;border-radius:16px;background:rgba(20,21,24,.98);box-shadow:0 18px 34px -16px rgba(0,0,0,.88);padding:12px;display:none;gap:10px;color:var(--viewer-text);font:500 12px/1.3 "Segoe UI",Tahoma,sans-serif;z-index:30}
+.toolbar.right .outliner-panel{left:auto;right:calc(100% + 8px)}
+.toolbar.center .outliner-panel{top:50%;transform:translateY(-50%)}
+.outliner-panel.open{display:grid}
+.outliner-tree{display:grid;gap:2px;max-height:min(420px,60vh);overflow:auto;padding-right:2px}
+.outliner-tree{scrollbar-color:#3a3a3a #151515;scrollbar-width:thin}
+.outliner-tree::-webkit-scrollbar{width:10px}
+.outliner-tree::-webkit-scrollbar-track{background:#151515;border-radius:999px}
+.outliner-tree::-webkit-scrollbar-thumb{background:#3a3a3a;border-radius:999px;border:2px solid #151515}
+.outliner-tree::-webkit-scrollbar-thumb:hover{background:#4a4a4a}
+.outliner-row{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;gap:6px;min-height:24px}
+.outliner-spacer{width:16px;height:16px}
+.outliner-toggle{width:16px;height:16px;border:0;background:transparent;color:var(--viewer-muted);padding:0;cursor:pointer;line-height:1}
+.outliner-toggle:hover{color:var(--viewer-text)}
+.outliner-label{border:0;background:transparent;color:var(--viewer-text);text-align:left;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px 0;cursor:pointer}
+.outliner-label.active{color:#f3f3f3;font-weight:700}
+.outliner-actions{display:flex;align-items:center;gap:2px}
+.outliner-action{width:22px;height:22px;border:0;border-radius:6px;background:transparent;color:var(--viewer-muted);padding:0;display:grid;place-items:center;cursor:pointer}
+.outliner-action:hover{color:var(--viewer-text);background:rgba(255,255,255,.06)}
+.outliner-action svg{width:15px;height:15px;fill:currentColor}
+.outliner-empty{color:var(--viewer-muted);font-size:11px;padding:6px 0}
+.animation-group{position:relative}
+.animation-panel{position:absolute;top:0;left:calc(100% + 8px);width:min(280px,calc(100vw - 32px));border:1px solid #292929;border-radius:16px;background:rgba(20,21,24,.98);box-shadow:0 18px 34px -16px rgba(0,0,0,.88);padding:12px;display:none;gap:10px;color:var(--viewer-text);font:500 12px/1.3 "Segoe UI",Tahoma,sans-serif;z-index:30}
+.toolbar.right .animation-panel{left:auto;right:calc(100% + 8px)}
+.toolbar.center .animation-panel{top:50%;transform:translateY(-50%)}
+.animation-panel.open{display:grid}
+.anim-stop{width:100%;border:1px solid #343434;border-radius:10px;background:#1a1a1a;color:var(--viewer-text);padding:8px 10px;font:600 11px/1.2 "Segoe UI",Tahoma,sans-serif;cursor:pointer}
+.anim-stop:hover{border-color:#4a4a4a}
+.anim-list{display:grid;gap:5px;max-height:min(320px,55vh);overflow:auto;padding-right:2px}
+.anim-item{border:1px solid #303030;border-radius:9px;background:#171717;color:var(--viewer-text);padding:7px 8px;text-align:left;cursor:pointer;font:500 12px/1.25 "Segoe UI",Tahoma,sans-serif}
+.anim-item:hover{border-color:#454545}
+.anim-item.active{border-color:#9f9f9f;background:#252525}
+.anim-empty{color:var(--viewer-muted);font-size:11px;padding:6px 0}
 .info-kv{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .info-kv-label{color:var(--viewer-muted)}
 .info-kv-value{font-weight:600;color:var(--viewer-text)}
@@ -121,6 +160,9 @@ TEMPLATE.innerHTML = `
   .range-row{grid-template-columns:1fr 50px;gap:7px}
   .number{padding:7px 8px;font-size:10px}
   .info-panel{width:248px;padding:10px;gap:8px;border-radius:14px}
+  .outliner-panel{width:256px;padding:10px;gap:8px;border-radius:14px}
+  .outliner-tree{max-height:min(320px,55vh)}
+  .animation-panel{width:240px;padding:10px;gap:8px;border-radius:14px}
 }
 </style>
 <div class="root" part="root">
@@ -152,6 +194,21 @@ TEMPLATE.innerHTML = `
       </div>
     </div>
     <button class="tool bg-btn" part="button button-bg" type="button" title="Toggle background mode (gradient/HDRI)"><svg viewBox="0 -960 960 960"><path d="m46-160 138-276q10-20 28.5-32t41.5-12q24 0 44 12.5t29 35.5l27 66q2 6 9 5.5t9-6.5l86-287q14-48 53.5-77t89.5-29q49 0 87.5 28.5T742-657l173 497h-85L666-632q-8-23-25-35.5T601-680q-23 0-40.5 13T535-631l-86 287q-9 28-32.5 46T363-280q-27 0-50-14.5T280-335l-27-66-118 241H46Zm194-400q-50 0-85-35.5T120-680q0-50 35-85t85-35q50 0 85 35t35 85q0 49-35 84.5T240-560Zm0-80q17 0 28.5-11.5T280-680q0-17-11.5-28.5T240-720q-17 0-28.5 11.5T200-680q0 17 11.5 28.5T240-640Zm123 360ZM240-680Z"/></svg></button>
+    <div class="animation-group">
+      <button class="tool animation-btn" part="button button-animation" type="button" title="Animations" aria-expanded="false">${ICON_PLAY}</button>
+      <div class="animation-panel" part="animation-panel">
+        <div class="env-head"><span>Animations</span><button class="env-close animation-close" type="button">&times;</button></div>
+        <button class="anim-stop" type="button">Stop</button>
+        <div class="anim-list"></div>
+      </div>
+    </div>
+    <div class="outliner-group">
+      <button class="tool outliner-btn" part="button button-outliner" type="button" title="Scene outliner" aria-expanded="false">${ICON_LIST}</button>
+      <div class="outliner-panel" part="outliner-panel">
+        <div class="env-head"><span>Scene Outliner</span><button class="env-close outliner-close" type="button">&times;</button></div>
+        <div class="outliner-tree"></div>
+      </div>
+    </div>
     <div class="info-group">
       <button class="tool info-btn" part="button button-info" type="button" title="Model info" aria-expanded="false"><svg viewBox="0 -960 960 960"><path d="M440-280h80v-240h-80v240Zm68.5-331.5Q520-623 520-640t-11.5-28.5Q497-680 480-680t-28.5 11.5Q440-657 440-640t11.5 28.5Q463-600 480-600t28.5-11.5ZM480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z"/></svg></button>
       <div class="info-panel" part="info-panel">
@@ -292,9 +349,18 @@ export class Viewer3DElement extends HTMLElement {
   private readonly homeBtn: HTMLButtonElement;
   private readonly envBtn: HTMLButtonElement;
   private readonly bgBtn: HTMLButtonElement;
+  private readonly animationBtn: HTMLButtonElement;
+  private readonly outlinerBtn: HTMLButtonElement;
   private readonly infoBtn: HTMLButtonElement;
   private readonly envPanelEl: HTMLElement;
   private readonly envCloseBtn: HTMLButtonElement;
+  private readonly animationPanelEl: HTMLElement;
+  private readonly animationCloseBtn: HTMLButtonElement;
+  private readonly animationStopBtn: HTMLButtonElement;
+  private readonly animationListEl: HTMLElement;
+  private readonly outlinerPanelEl: HTMLElement;
+  private readonly outlinerCloseBtn: HTMLButtonElement;
+  private readonly outlinerTreeEl: HTMLElement;
   private readonly infoPanelEl: HTMLElement;
   private readonly infoCloseBtn: HTMLButtonElement;
   private readonly envGridEl: HTMLElement;
@@ -314,6 +380,8 @@ export class Viewer3DElement extends HTMLElement {
   private readonly infoTexturesEl: HTMLElement;
   private readonly infoTextureListEl: HTMLElement;
   private readonly raycaster = new Raycaster();
+  private readonly outlinerBounds = new Box3();
+  private readonly outlinerCenter = new Vector3();
   private readonly pointerNdc = new Vector2();
   private sceneBundle: SceneBundle | null = null;
   private resizeObserver: ResizeObserver | null = null;
@@ -338,6 +406,12 @@ export class Viewer3DElement extends HTMLElement {
   private lastTouchTapClientY = 0;
   private lastTouchDownClientX = 0;
   private lastTouchDownClientY = 0;
+  private readonly outlinerExpanded = new Set<string>();
+  private outlinerSelectedUuid = "";
+  private animationMixer: AnimationMixer | null = null;
+  private animationClips: AnimationClip[] = [];
+  private currentAnimationAction: AnimationAction | null = null;
+  private activeAnimationIndex = -1;
   private homeAnimFrom:
     | null
     | {
@@ -358,9 +432,18 @@ export class Viewer3DElement extends HTMLElement {
     this.homeBtn = shadow.querySelector(".home-btn") as HTMLButtonElement;
     this.envBtn = shadow.querySelector(".env-btn") as HTMLButtonElement;
     this.bgBtn = shadow.querySelector(".bg-btn") as HTMLButtonElement;
+    this.animationBtn = shadow.querySelector(".animation-btn") as HTMLButtonElement;
+    this.outlinerBtn = shadow.querySelector(".outliner-btn") as HTMLButtonElement;
     this.infoBtn = shadow.querySelector(".info-btn") as HTMLButtonElement;
     this.envPanelEl = shadow.querySelector(".env-panel") as HTMLElement;
     this.envCloseBtn = shadow.querySelector(".env-close") as HTMLButtonElement;
+    this.animationPanelEl = shadow.querySelector(".animation-panel") as HTMLElement;
+    this.animationCloseBtn = shadow.querySelector(".animation-close") as HTMLButtonElement;
+    this.animationStopBtn = shadow.querySelector(".anim-stop") as HTMLButtonElement;
+    this.animationListEl = shadow.querySelector(".anim-list") as HTMLElement;
+    this.outlinerPanelEl = shadow.querySelector(".outliner-panel") as HTMLElement;
+    this.outlinerCloseBtn = shadow.querySelector(".outliner-close") as HTMLButtonElement;
+    this.outlinerTreeEl = shadow.querySelector(".outliner-tree") as HTMLElement;
     this.infoPanelEl = shadow.querySelector(".info-panel") as HTMLElement;
     this.infoCloseBtn = shadow.querySelector(".info-close") as HTMLButtonElement;
     this.envGridEl = shadow.querySelector(".env-grid") as HTMLElement;
@@ -385,8 +468,13 @@ export class Viewer3DElement extends HTMLElement {
     this.bgBtn.addEventListener("click", () => {
       this.backgroundMode = this.backgroundMode === "hdri" ? "gradient" : "hdri";
     });
+    this.animationBtn.addEventListener("click", () => this.setAnimationPanelOpen(!this.animationPanelEl.classList.contains("open")));
+    this.outlinerBtn.addEventListener("click", () => this.setOutlinerPanelOpen(!this.outlinerPanelEl.classList.contains("open")));
     this.infoBtn.addEventListener("click", () => this.setInfoPanelOpen(!this.infoPanelEl.classList.contains("open")));
     this.envCloseBtn.addEventListener("click", () => this.setEnvPanelOpen(false));
+    this.animationCloseBtn.addEventListener("click", () => this.setAnimationPanelOpen(false));
+    this.animationStopBtn.addEventListener("click", () => this.stopActiveAnimation());
+    this.outlinerCloseBtn.addEventListener("click", () => this.setOutlinerPanelOpen(false));
     this.infoCloseBtn.addEventListener("click", () => this.setInfoPanelOpen(false));
     this.modeTriggerBtn.addEventListener("click", () => this.setModeMenuOpen(!this.modeMenuEl.classList.contains("open")));
     this.modeItems.forEach((b) => b.addEventListener("click", () => { this.renderMode = (b.dataset.mode as RenderMode) || "original"; this.setModeMenuOpen(false); }));
@@ -403,6 +491,14 @@ export class Viewer3DElement extends HTMLElement {
     this.envPanelEl.addEventListener("pointermove", (e) => e.stopPropagation());
     this.envPanelEl.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
     this.envPanelEl.addEventListener("touchmove", (e) => e.stopPropagation(), { passive: true });
+    this.animationPanelEl.addEventListener("pointerdown", (e) => e.stopPropagation());
+    this.animationPanelEl.addEventListener("pointermove", (e) => e.stopPropagation());
+    this.animationPanelEl.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
+    this.animationPanelEl.addEventListener("touchmove", (e) => e.stopPropagation(), { passive: true });
+    this.outlinerPanelEl.addEventListener("pointerdown", (e) => e.stopPropagation());
+    this.outlinerPanelEl.addEventListener("pointermove", (e) => e.stopPropagation());
+    this.outlinerPanelEl.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
+    this.outlinerPanelEl.addEventListener("touchmove", (e) => e.stopPropagation(), { passive: true });
     this.canvasWrap.addEventListener("dblclick", (e) => this.handleFocusPointer(e.clientX, e.clientY));
     this.canvasWrap.addEventListener("pointerdown", (e) => {
       if (e.pointerType !== "touch") return;
@@ -418,6 +514,8 @@ export class Viewer3DElement extends HTMLElement {
       if (e instanceof PointerEvent && this.sceneBundle?.handleViewHelperClick(e)) return;
       if (this.modeMenuEl.classList.contains("open") && !this.modeMenuEl.contains(e.target) && !this.modeTriggerBtn.contains(e.target)) this.setModeMenuOpen(false);
       if (this.envPanelEl.classList.contains("open") && !this.envPanelEl.contains(e.target) && !this.envBtn.contains(e.target)) this.setEnvPanelOpen(false);
+      if (this.animationPanelEl.classList.contains("open") && !this.animationPanelEl.contains(e.target) && !this.animationBtn.contains(e.target)) this.setAnimationPanelOpen(false);
+      if (this.outlinerPanelEl.classList.contains("open") && !this.outlinerPanelEl.contains(e.target) && !this.outlinerBtn.contains(e.target)) this.setOutlinerPanelOpen(false);
       if (this.infoPanelEl.classList.contains("open") && !this.infoPanelEl.contains(e.target) && !this.infoBtn.contains(e.target)) this.setInfoPanelOpen(false);
     });
   }
@@ -486,6 +584,9 @@ export class Viewer3DElement extends HTMLElement {
 
   connectedCallback(): void {
     if (!this.sceneBundle) this.sceneBundle = createScene(this.canvasWrap);
+    this.sceneBundle.setFrameUpdate((deltaSeconds) => {
+      this.animationMixer?.update(deltaSeconds);
+    });
     this.resizeObserver = new ResizeObserver(() => this.sceneBundle?.updateSize());
     this.resizeObserver.observe(this.rootEl);
     this.sceneBundle.updateSize();
@@ -500,12 +601,14 @@ export class Viewer3DElement extends HTMLElement {
     this.applyEnvironmentAmbient();
     this.captureInitialEnvironmentDefaults();
     this.updateInfoUi();
+    this.updateAnimationUi();
+    this.rebuildOutlinerTree();
     this.applyRenderMode(this.renderMode);
     this.updateModeUi();
     void this.applyEnvironment();
     if (this.src) void this.loadFromSrc(this.src); else this.setStatus("idle", "Set src to load a model");
   }
-  disconnectedCallback(): void { this.cancelHomeAnimation(); this.resizeObserver?.disconnect(); this.resizeObserver = null; this.clearModel(); this.sceneBundle?.dispose(); this.sceneBundle = null; this.currentEnvironmentTexture = null; }
+  disconnectedCallback(): void { this.cancelHomeAnimation(); this.resizeObserver?.disconnect(); this.resizeObserver = null; this.clearModel(); this.sceneBundle?.setFrameUpdate(null); this.sceneBundle?.dispose(); this.sceneBundle = null; this.currentEnvironmentTexture = null; }
   dispose(): void { this.disconnectedCallback(); }
 
   attributeChangedCallback(name: string, _old: string | null, value: string | null): void {
@@ -532,7 +635,7 @@ export class Viewer3DElement extends HTMLElement {
     info.textContent = details;
     this.statusEl.appendChild(info);
   }
-  private syncUi(): void { const full = this.ui === "full"; this.toolbarEl.classList.toggle("show", full); this.syncViewHelper(); if (!full) { this.setModeMenuOpen(false); this.setEnvPanelOpen(false); this.setInfoPanelOpen(false); } }
+  private syncUi(): void { const full = this.ui === "full"; this.toolbarEl.classList.toggle("show", full); this.syncViewHelper(); if (!full) { this.setModeMenuOpen(false); this.setEnvPanelOpen(false); this.setAnimationPanelOpen(false); this.setOutlinerPanelOpen(false); this.setInfoPanelOpen(false); } }
   private syncToolbarSide(): void {
     this.toolbarEl.classList.toggle("right", this.toolbarSide === "right");
     this.toolbarEl.classList.toggle("center", this.toolbarVertical === "center");
@@ -544,7 +647,11 @@ export class Viewer3DElement extends HTMLElement {
     this.infoPanelEl.classList.toggle("open", open);
     this.infoBtn.classList.toggle("active", open);
     this.infoBtn.setAttribute("aria-expanded", open ? "true" : "false");
-    if (open) this.setEnvPanelOpen(false);
+    if (open) {
+      this.setEnvPanelOpen(false);
+      this.setAnimationPanelOpen(false);
+      this.setOutlinerPanelOpen(false);
+    }
   }
   private updateInfoUi(): void {
     this.infoTrianglesEl.textContent = formatInt(this.modelStats.triangles);
@@ -597,7 +704,180 @@ export class Viewer3DElement extends HTMLElement {
     this.envPanelEl.classList.toggle("open", open);
     this.envBtn.classList.toggle("active", open);
     this.envBtn.setAttribute("aria-expanded", open ? "true" : "false");
-    if (open) this.setInfoPanelOpen(false);
+    if (open) {
+      this.setInfoPanelOpen(false);
+      this.setAnimationPanelOpen(false);
+      this.setOutlinerPanelOpen(false);
+    }
+  }
+  private setAnimationPanelOpen(open: boolean): void {
+    this.animationPanelEl.classList.toggle("open", open);
+    this.animationBtn.classList.toggle("active", open);
+    this.animationBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) {
+      this.setEnvPanelOpen(false);
+      this.setOutlinerPanelOpen(false);
+      this.setInfoPanelOpen(false);
+    }
+  }
+  private setOutlinerPanelOpen(open: boolean): void {
+    this.outlinerPanelEl.classList.toggle("open", open);
+    this.outlinerBtn.classList.toggle("active", open);
+    this.outlinerBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) {
+      this.setEnvPanelOpen(false);
+      this.setAnimationPanelOpen(false);
+      this.setInfoPanelOpen(false);
+    }
+  }
+
+  private animationClipLabel(clip: AnimationClip, index: number): string {
+    const trimmed = clip.name.trim();
+    return trimmed || `Animation ${index + 1}`;
+  }
+  private updateAnimationUi(): void {
+    this.animationListEl.innerHTML = "";
+    this.animationStopBtn.style.display = this.animationClips.length ? "" : "none";
+    if (!this.animationClips.length) {
+      const empty = document.createElement("div");
+      empty.className = "anim-empty";
+      empty.textContent = "No animations";
+      this.animationListEl.appendChild(empty);
+      return;
+    }
+    this.animationClips.forEach((clip, index) => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "anim-item";
+      if (this.activeAnimationIndex === index) item.classList.add("active");
+      item.textContent = this.animationClipLabel(clip, index);
+      item.title = item.textContent;
+      item.addEventListener("click", () => this.playAnimation(index));
+      this.animationListEl.appendChild(item);
+    });
+  }
+  private playAnimation(index: number): void {
+    if (!this.animationMixer || index < 0 || index >= this.animationClips.length) return;
+    const clip = this.animationClips[index];
+    this.currentAnimationAction?.stop();
+    this.currentAnimationAction = this.animationMixer.clipAction(clip);
+    this.currentAnimationAction.reset();
+    this.currentAnimationAction.setLoop(LoopRepeat, Infinity);
+    this.currentAnimationAction.play();
+    this.activeAnimationIndex = index;
+    this.updateAnimationUi();
+  }
+  private stopActiveAnimation(): void {
+    this.currentAnimationAction?.stop();
+    this.currentAnimationAction = null;
+    this.activeAnimationIndex = -1;
+    this.updateAnimationUi();
+  }
+
+  private outlinerNodeLabel(node: Object3D): string {
+    const name = node.name?.trim();
+    if (name) return name;
+    return node.type || "Object3D";
+  }
+  private rebuildOutlinerTree(): void {
+    this.outlinerTreeEl.innerHTML = "";
+    if (!this.modelRoot) {
+      const empty = document.createElement("div");
+      empty.className = "outliner-empty";
+      empty.textContent = "No model loaded";
+      this.outlinerTreeEl.appendChild(empty);
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    this.renderOutlinerNode(this.modelRoot, 0, frag, true);
+    this.outlinerTreeEl.appendChild(frag);
+  }
+  private renderOutlinerNode(node: Object3D, depth: number, parent: DocumentFragment | HTMLElement, forceExpanded = false): void {
+    const row = document.createElement("div");
+    row.className = "outliner-row";
+    row.style.paddingLeft = `${depth * 12}px`;
+
+    const hasChildren = node.children.length > 0;
+    let expanded = this.outlinerExpanded.has(node.uuid);
+    if (forceExpanded) {
+      expanded = true;
+      this.outlinerExpanded.add(node.uuid);
+    }
+
+    if (hasChildren) {
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "outliner-toggle";
+      toggle.textContent = expanded ? "-" : "+";
+      toggle.setAttribute("aria-label", expanded ? "Collapse" : "Expand");
+      toggle.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (this.outlinerExpanded.has(node.uuid)) this.outlinerExpanded.delete(node.uuid);
+        else this.outlinerExpanded.add(node.uuid);
+        this.rebuildOutlinerTree();
+      });
+      row.appendChild(toggle);
+    } else {
+      const spacer = document.createElement("span");
+      spacer.className = "outliner-spacer";
+      row.appendChild(spacer);
+    }
+
+    const label = document.createElement("button");
+    label.type = "button";
+    label.className = "outliner-label";
+    if (this.outlinerSelectedUuid === node.uuid) label.classList.add("active");
+    label.textContent = this.outlinerNodeLabel(node);
+    label.title = label.textContent;
+    label.addEventListener("click", () => {
+      this.outlinerSelectedUuid = node.uuid;
+      this.rebuildOutlinerTree();
+    });
+    row.appendChild(label);
+
+    const actions = document.createElement("div");
+    actions.className = "outliner-actions";
+
+    const frameBtn = document.createElement("button");
+    frameBtn.type = "button";
+    frameBtn.className = "outliner-action";
+    frameBtn.title = "Frame object";
+    frameBtn.setAttribute("aria-label", "Frame object");
+    frameBtn.innerHTML = ICON_FRAME;
+    frameBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.outlinerSelectedUuid = node.uuid;
+      this.frameNodeInView(node);
+      this.rebuildOutlinerTree();
+    });
+    actions.appendChild(frameBtn);
+
+    const visibilityBtn = document.createElement("button");
+    visibilityBtn.type = "button";
+    visibilityBtn.className = "outliner-action";
+    const visible = node.visible;
+    visibilityBtn.title = visible ? "Hide object" : "Show object";
+    visibilityBtn.setAttribute("aria-label", visibilityBtn.title);
+    visibilityBtn.innerHTML = visible ? ICON_EYE_ON : ICON_EYE_OFF;
+    visibilityBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      node.visible = !node.visible;
+      this.rebuildOutlinerTree();
+    });
+    actions.appendChild(visibilityBtn);
+
+    row.appendChild(actions);
+
+    parent.appendChild(row);
+
+    if (!hasChildren || !expanded) return;
+    node.children.forEach((child) => this.renderOutlinerNode(child, depth + 1, parent));
+  }
+  private frameNodeInView(node: Object3D): void {
+    if (!this.sceneBundle) return;
+    this.outlinerBounds.setFromObject(node);
+    if (this.outlinerBounds.isEmpty()) return;
+    fitCameraToObject(this.sceneBundle.camera, this.sceneBundle.controls, node);
   }
 
   private selectedEnvOption(): EnvOption | null {
@@ -726,14 +1006,25 @@ export class Viewer3DElement extends HTMLElement {
   }
 
   private clearModel(): void {
+    this.stopActiveAnimation();
+    this.animationClips = [];
+    this.updateAnimationUi();
     if (!this.modelRoot) return;
     this.sceneBundle?.scene.remove(this.modelRoot);
+    if (this.animationMixer) {
+      this.animationMixer.stopAllAction();
+      this.animationMixer.uncacheRoot(this.modelRoot);
+      this.animationMixer = null;
+    }
     this.unlitMeshMaterials.forEach(disposeMaterialEntry);
     this.wireframeMeshMaterials.forEach(disposeMaterialEntry);
     this.unlitMeshMaterials.clear(); this.wireframeMeshMaterials.clear(); this.originalMeshMaterials.clear();
     disposeObject3D(this.modelRoot);
     this.modelRoot = null;
     this.modelStats = { triangles: 0, vertices: 0, textures: [] };
+    this.outlinerSelectedUuid = "";
+    this.outlinerExpanded.clear();
+    this.rebuildOutlinerTree();
     this.updateInfoUi();
   }
   private cacheOriginalMaterials(root: Object3D): void { this.originalMeshMaterials.clear(); root.traverse((n) => { const mesh = n as Object3D & { isMesh?: boolean; material?: Material | Material[]; uuid: string }; if (mesh.isMesh && mesh.material) this.originalMeshMaterials.set(mesh.uuid, mesh.material); }); }
@@ -879,9 +1170,17 @@ export class Viewer3DElement extends HTMLElement {
       const loaded = await loadGlb(src);
       if (token !== this.loadToken) { disposeObject3D(loaded.root); return; }
       this.modelRoot = loaded.root;
+      this.animationMixer = new AnimationMixer(loaded.root);
+      this.animationClips = loaded.animations;
+      this.stopActiveAnimation();
+      this.updateAnimationUi();
       this.sceneBundle.scene.add(loaded.root);
       this.cacheOriginalMaterials(loaded.root);
       this.modelStats = collectModelStats(loaded.root);
+      this.outlinerSelectedUuid = loaded.root.uuid;
+      this.outlinerExpanded.clear();
+      this.outlinerExpanded.add(loaded.root.uuid);
+      this.rebuildOutlinerTree();
       this.updateInfoUi();
       this.sceneBundle.updateSize();
       fitCameraToObject(this.sceneBundle.camera, this.sceneBundle.controls, loaded.root);

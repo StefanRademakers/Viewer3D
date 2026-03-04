@@ -19,7 +19,7 @@ export async function loadGlb(url: string): Promise<LoadedModel> {
   return new Promise((resolve, reject) => {
     gltfLoader.load(
       url,
-      (gltf) => resolve({ root: gltf.scene }),
+      (gltf) => resolve({ root: gltf.scene, animations: gltf.animations ?? [] }),
       undefined,
       (err) => reject(normalizeError(err))
     );

@@ -1,4 +1,4 @@
-import type { Group, PerspectiveCamera, Scene, WebGLRenderer } from "three";
+import type { AnimationClip, Group, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
 export type ViewerState = "idle" | "loading" | "ready" | "error";
@@ -13,6 +13,7 @@ export interface SceneBundle {
   setAmbientIntensity: (value: number) => void;
   setViewHelperVisible: (enabled: boolean) => void;
   handleViewHelperClick: (event: PointerEvent) => boolean;
+  setFrameUpdate: (update: ((deltaSeconds: number) => void) | null) => void;
   updateSize: () => void;
   start: () => void;
   stop: () => void;
@@ -21,4 +22,5 @@ export interface SceneBundle {
 
 export interface LoadedModel {
   root: Group;
+  animations: AnimationClip[];
 }
