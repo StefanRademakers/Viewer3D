@@ -23,8 +23,8 @@ if not exist node_modules (
   )
 )
 
-echo [build] Building dist/viewer-3d.v0.1.0.js ...
-call npm run build
+echo [build] Building mesh bundle dist/viewer-3d.v0.1.0.js ...
+call npm run build:mesh
 if errorlevel 1 (
   echo [build] Build failed.
   exit /b 1

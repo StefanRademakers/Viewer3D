@@ -27,6 +27,7 @@
   <viewer-3d
     ui="full"
     render-mode="original" 
+    auto-rotate="false"
     toolbar-side="right"
     toolbar-vertical="center" 
     background-blur="0.9" 
@@ -44,7 +45,7 @@
       {"id":"sunset","label":"Sunset","hdr":"./world/sunset.exr","preview":"./world/sunset.webp"}
     ]'>
   </viewer-3d>
-  <script src="./viewer-3d.v0.1.0.js"></script>
+  <script src="./viewer-3d-full.v0.1.0.js"></script>
   <script>
     (function () {
       const viewer = document.querySelector("viewer-3d");
@@ -74,7 +75,20 @@
         });
       }
 
-      async function openGlbPath(path) {
+      function getModelMimeType(path) {
+        const lower = String(path || "").toLowerCase();
+        if (/\.(ply|spz|splat|ksplat|pcsogs|sog)$/.test(lower)) return "application/octet-stream";
+        if (lower.endsWith(".fbx")) return "application/octet-stream";
+        return "model/gltf-binary";
+      }
+
+      function getModelFileType(path) {
+        const lower = String(path || "").toLowerCase();
+        const match = lower.match(/\.([a-z0-9]+)$/);
+        return match ? match[1] : "";
+      }
+
+      async function openModelPath(path) {
         if (!viewer || !path) return;
         if (!tauriInvoke) {
           console.error("[viewer-3d-desktop] Tauri invoke bridge not found.");
@@ -85,10 +99,13 @@
           const binary = atob(base64);
           const bytes = new Uint8Array(binary.length);
           for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-          const blob = new Blob([bytes], { type: "model/gltf-binary" });
+          const blob = new Blob([bytes], { type: getModelMimeType(path) });
           if (lastObjectUrl) URL.revokeObjectURL(lastObjectUrl);
           lastObjectUrl = URL.createObjectURL(blob);
           viewer.setAttribute("src", lastObjectUrl);
+          const fileType = getModelFileType(path);
+          if (fileType) viewer.setAttribute("src-file-type", fileType);
+          else viewer.removeAttribute("src-file-type");
           currentModelPath = path;
           document.title = "Viewer3D Desktop - " + path.split(/[/\\]/).pop();
         } catch (error) {
@@ -124,16 +141,19 @@
         }
       }
 
-      window.__viewer3dOpenLaunchFile = openGlbPath;
+      window.__viewer3dOpenLaunchFile = openModelPath;
 
       // Avoid showing a fallback model when launched from file association.
       const launchFile = window.__VIEWER3D_LAUNCH_FILE__ ? String(window.__VIEWER3D_LAUNCH_FILE__) : "";
-      if (launchFile) openGlbPath(launchFile);
-      else viewer.setAttribute("src", DEFAULT_MODEL_SRC);
+      if (launchFile) openModelPath(launchFile);
+      else {
+        viewer.setAttribute("src", DEFAULT_MODEL_SRC);
+        viewer.setAttribute("src-file-type", "glb");
+      }
 
       window.addEventListener("viewer3d-open-file", function (event) {
         if (!event || !event.detail) return;
-        openGlbPath(String(event.detail));
+        openModelPath(String(event.detail));
       });
 
       window.addEventListener("keydown", function (event) {

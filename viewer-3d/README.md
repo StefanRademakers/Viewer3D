@@ -12,12 +12,22 @@ build.bat
 
 Produces:
 
-- `dist/viewer-3d.v0.1.0.js` (single IIFE bundle, minified, Three.js included, no runtime CDN imports)
+- `dist/viewer-3d.v0.1.0.js` (mesh-focused web bundle, minified, Three.js included, no runtime CDN imports)
+
+For the future desktop/full build path:
+
+```bash
+build_full.bat
+```
+
+Produces:
+
+- `dist/viewer-3d-full.v0.1.0.js` (full bundle with mesh + Spark-based splat support)
 
 For an unminified debug bundle:
 
 ```bash
-npm run build:debug
+npm run build:mesh:debug
 ```
 
 For local testing:
@@ -33,17 +43,20 @@ This rebuilds and starts a local HTTP server at `http://localhost:4173/test.html
 Source modules in `src/`:
 
 - `index.ts`: element registration.
+- `index-full.ts`: full-build registration and Spark splat support bootstrap.
 - `Viewer3DElement.ts`: web component, attributes, UI, loading/error state, render mode switching.
 - `scene.ts`: renderer/camera/controls setup, main render loop, view-helper overlay.
 - `CustomViewHelper.ts`: clickable axis widget.
-- `loader.ts`: GLB loading.
+- `loader.ts`: mesh loading plus backend dispatch.
+- `splatSupport.ts`: Spark-backed splat loader for the full build.
 - `environment.ts`: HDR/EXR loading + PMREM generation + cache.
 - `fit.ts`: camera fit-to-object logic.
 - `types.ts`: shared types and `SceneBundle` interface.
 
 ## Public Element API
 
-- `src`: URL to a `.glb`.
+- `src`: URL to a mesh or supported splat asset.
+- `src-file-type`: optional extension hint for blob/object URLs such as `glb`, `fbx`, `spz`, `splat`, or `ksplat`.
 - `ui="minimal|full"`: minimal/headless vs built-in toolbar UI.
 - `toolbar-side="left|right"`: toolbar position in full UI (right places it under the view-helper).
 - `toolbar-vertical="top|center"`: toolbar vertical alignment in full UI.
@@ -64,6 +77,14 @@ Include the bundle on your page:
 ```html
 <script src="/path/to/dist/viewer-3d.v0.1.0.js"></script>
 ```
+
+If you need the heavier feature-complete build path, include:
+
+```html
+<script src="/path/to/dist/viewer-3d-full.v0.1.0.js"></script>
+```
+
+The full bundle adds splat loading for `.ply`, `.spz`, `.splat`, `.ksplat`, and `.sog`.
 
 Minimal viewer:
 
@@ -102,7 +123,8 @@ Full viewer with environment options:
 
 Notes:
 
-- `src` is required to render a model.
+- `src` is required to render an asset.
+- `src-file-type` is useful when `src` is a `blob:` URL and the extension would otherwise be lost.
 - `env-options` can use `.exr` or `.hdr` for `hdr`.
 - `preview` is optional, but recommended for the env thumbnail grid.
 - In `background-mode="hdri"`, the selected environment is also used as blurred background.

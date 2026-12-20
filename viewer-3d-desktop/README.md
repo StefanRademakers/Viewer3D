@@ -14,8 +14,8 @@ build_exe.bat
 
 What it does:
 
-1. Builds web viewer bundle from `..\viewer-3d\build.bat`
-2. Syncs bundle + `assets/` + `world/` into `viewer-3d-desktop/app/`
+1. Builds the full web viewer bundle from `..\viewer-3d\build_full.bat`
+2. Syncs the full bundle + `assets/` + `world/` into `viewer-3d-desktop/app/`
 3. Runs Tauri build
 
 Expected output binary location:
@@ -24,9 +24,9 @@ Expected output binary location:
 
 ## File Associations
 
-Windows `.glb` association is configured in Tauri bundle settings.
+Windows mesh and splat file associations are configured in Tauri bundle settings.
 
-After installing the built app (NSIS installer), double-clicking a `.glb` should:
+After installing the built app (NSIS installer), double-clicking a supported asset such as `.glb`, `.fbx`, `.ply`, or `.spz` should:
 
 1. Launch `Viewer3D Desktop`
 2. Load that file directly in the embedded `<viewer-3d>`

@@ -1,7 +1,8 @@
-import { AnimationMixer, Box3, CanvasTexture, FrontSide, Group, LoopRepeat, MathUtils, MeshBasicMaterial, MeshNormalMaterial, Raycaster, SRGBColorSpace, Vector2, Vector3, type AnimationAction, type AnimationClip, type Material, type Object3D, type Texture } from "three";
+import { AnimationMixer, Box3, CanvasTexture, FrontSide, LoopRepeat, MathUtils, MeshBasicMaterial, MeshNormalMaterial, Raycaster, SRGBColorSpace, Vector2, Vector3, type AnimationAction, type AnimationClip, type Material, type Object3D, type Texture } from "three";
+import { MESH_CAPABILITIES, type AssetKind, type LoadedAsset, type ViewerAssetCapabilities } from "./assetSupport";
 import { loadEnvironmentMap } from "./environment";
-import { fitCameraToObject } from "./fit";
-import { loadGlb } from "./loader";
+import { fitCameraToObject, getObjectMovementSpeedScale } from "./fit";
+import { loadModel } from "./loader";
 import { createScene } from "./scene";
 import type { RenderMode, SceneBundle, ViewerState } from "./types";
 
@@ -21,6 +22,8 @@ const ICON_LIST = `<svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox
 const ICON_EYE_ON = `<svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="currentColor"><path d="M607.5-372.5Q660-425 660-500t-52.5-127.5Q555-680 480-680t-127.5 52.5Q300-575 300-500t52.5 127.5Q405-320 480-320t127.5-52.5Zm-204-51Q372-455 372-500t31.5-76.5Q435-608 480-608t76.5 31.5Q588-545 588-500t-31.5 76.5Q525-392 480-392t-76.5-31.5ZM214-281.5Q94-363 40-500q54-137 174-218.5T480-800q146 0 266 81.5T920-500q-54 137-174 218.5T480-200q-146 0-266-81.5ZM480-500Zm207.5 160.5Q782-399 832-500q-50-101-144.5-160.5T480-720q-113 0-207.5 59.5T128-500q50 101 144.5 160.5T480-280q113 0 207.5-59.5Z"/></svg>`;
 const ICON_EYE_OFF = `<svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="currentColor"><path d="m644-428-58-58q9-47-27-88t-93-32l-58-58q17-8 34.5-12t37.5-4q75 0 127.5 52.5T660-500q0 20-4 37.5T644-428Zm128 126-58-56q38-29 67.5-63.5T832-500q-50-101-143.5-160.5T480-720q-29 0-57 4t-55 12l-62-62q41-17 84-25.5t90-8.5q151 0 269 83.5T920-500q-23 59-60.5 109.5T772-302Zm20 246L624-222q-35 11-70.5 16.5T480-200q-151 0-269-83.5T40-500q21-53 53-98.5t73-81.5L56-792l56-56 736 736-56 56ZM222-624q-29 26-53 57t-41 67q50 101 143.5 160.5T480-280q20 0 39-2.5t39-5.5l-36-38q-11 3-21 4.5t-21 1.5q-75 0-127.5-52.5T300-500q0-11 1.5-21t4.5-21l-84-82Zm319 93Zm-151 75Z"/></svg>`;
 const ICON_FRAME = `<svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="currentColor"><path d="M200-120q-33 0-56.5-23.5T120-200v-160h80v160h160v80H200Zm400 0v-80h160v-160h80v160q0 33-23.5 56.5T760-120H600ZM120-600v-160q0-33 23.5-56.5T200-840h160v80H200v160h-80Zm640 0v-160H600v-80h160q33 0 56.5 23.5T840-760v160h-80Z"/></svg>`;
+const ICON_FLIP = `<svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="currentColor"><path d="M0 0h24v24H0z" fill="none"/><path d="M16 17.01V10h-2v7.01h-3L15 21l4-3.99h-3zM9 3L5 6.99h3V14h2V6.99h3L9 3z"/></svg>`;
+const ICON_CENTER = `<svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="currentColor"><path d="M0 0h24v24H0z" fill="none"/><path d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm-7 7H3v4c0 1.1.9 2 2 2h4v-2H5v-4zM5 5h4V3H5c-1.1 0-2 .9-2 2v4h2V5zm14-2h-4v2h4v4h2V5c0-1.1-.9-2-2-2zm0 16h-4v2h4c1.1 0 2-.9 2-2v-4h-2v4z"/></svg>`;
 const ICON_PLAY = `<svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="currentColor"><path d="M320-200v-560l440 280-440 280Zm80-280Zm0 134 210-134-210-134v268Z"/></svg>`;
 
 function createGradientBackgroundTexture(centerColor: string, edgeColor: string): CanvasTexture {
@@ -169,6 +172,8 @@ TEMPLATE.innerHTML = `
   <div class="canvas-wrap" part="canvas"></div>
   <div class="toolbar" part="toolbar">
     <button class="tool home-btn" part="button button-home" type="button" title="Reset camera"><svg viewBox="0 -960 960 960"><path d="M160-120v-480l320-240 320 240v480H560v-280H400v280H160Z"/></svg></button>
+    <button class="tool flip-btn" part="button button-flip" type="button" title="Flip splat">${ICON_FLIP}</button>
+    <button class="tool center-btn" part="button button-center" type="button" title="Center splat">${ICON_CENTER}</button>
     <div class="mode-group">
       <button class="tool mode-trigger-btn" part="button button-mode-trigger" type="button" aria-expanded="false"><svg viewBox="0 -960 960 960"><path d="M440-183v-274L200-596v274l240 139Zm80 0 240-139v-274L520-457v274Zm-40-343 237-137-237-137-237 137 237 137ZM160-252q-19-11-29.5-29T120-321v-318q0-22 10.5-40t29.5-29l280-161q19-11 40-11t40 11l280 161q19 11 29.5 29t10.5 40v318q0 22-10.5 40T800-252L520-91q-19 11-40 11t-40-11L160-252Zm320-228Z"/></svg></button>
       <div class="mode-menu" part="mode-menu">
@@ -340,13 +345,15 @@ function buildWireframeMaterial(material: Material | null): MeshBasicMaterial {
 }
 
 export class Viewer3DElement extends HTMLElement {
-  static get observedAttributes(): string[] { return ["src", "ui", "toolbar-side", "toolbar-vertical", "render-mode", "auto-rotate", "view-helper", "background-mode", "background-blur", "env", "env-src", "env-options", "env-strength", "env-ambient", "env-rotation"]; }
+  static get observedAttributes(): string[] { return ["src", "src-file-type", "ui", "toolbar-side", "toolbar-vertical", "render-mode", "auto-rotate", "view-helper", "background-mode", "background-blur", "env", "env-src", "env-options", "env-strength", "env-ambient", "env-rotation"]; }
 
   private readonly rootEl: HTMLElement;
   private readonly canvasWrap: HTMLElement;
   private readonly statusEl: HTMLElement;
   private readonly toolbarEl: HTMLElement;
   private readonly homeBtn: HTMLButtonElement;
+  private readonly flipBtn: HTMLButtonElement;
+  private readonly centerBtn: HTMLButtonElement;
   private readonly envBtn: HTMLButtonElement;
   private readonly bgBtn: HTMLButtonElement;
   private readonly animationBtn: HTMLButtonElement;
@@ -372,6 +379,11 @@ export class Viewer3DElement extends HTMLElement {
   private readonly envRotationNumberEl: HTMLInputElement;
   private readonly envAutoRotateEl: HTMLInputElement;
   private readonly envResetBtn: HTMLButtonElement;
+  private readonly modeGroupEl: HTMLElement;
+  private readonly animationGroupEl: HTMLElement;
+  private readonly outlinerGroupEl: HTMLElement;
+  private readonly splatFlipGroupEl: HTMLElement;
+  private readonly splatCenterGroupEl: HTMLElement;
   private readonly modeTriggerBtn: HTMLButtonElement;
   private readonly modeMenuEl: HTMLElement;
   private readonly modeItems: HTMLButtonElement[];
@@ -385,7 +397,10 @@ export class Viewer3DElement extends HTMLElement {
   private readonly pointerNdc = new Vector2();
   private sceneBundle: SceneBundle | null = null;
   private resizeObserver: ResizeObserver | null = null;
-  private modelRoot: Group | null = null;
+  private modelRoot: Object3D | null = null;
+  private currentAssetKind: AssetKind = "mesh";
+  private currentAssetCapabilities: ViewerAssetCapabilities = MESH_CAPABILITIES;
+  private currentAssetDispose: (() => void) | null = null;
   private loadToken = 0;
   private envLoadToken = 0;
   private currentEnvironmentTexture: Texture | null = null;
@@ -412,6 +427,7 @@ export class Viewer3DElement extends HTMLElement {
   private animationClips: AnimationClip[] = [];
   private currentAnimationAction: AnimationAction | null = null;
   private activeAnimationIndex = -1;
+  private splatCenterToggleToOrigin = false;
   private homeAnimFrom:
     | null
     | {
@@ -430,6 +446,8 @@ export class Viewer3DElement extends HTMLElement {
     this.statusEl = shadow.querySelector(".status") as HTMLElement;
     this.toolbarEl = shadow.querySelector(".toolbar") as HTMLElement;
     this.homeBtn = shadow.querySelector(".home-btn") as HTMLButtonElement;
+    this.flipBtn = shadow.querySelector(".flip-btn") as HTMLButtonElement;
+    this.centerBtn = shadow.querySelector(".center-btn") as HTMLButtonElement;
     this.envBtn = shadow.querySelector(".env-btn") as HTMLButtonElement;
     this.bgBtn = shadow.querySelector(".bg-btn") as HTMLButtonElement;
     this.animationBtn = shadow.querySelector(".animation-btn") as HTMLButtonElement;
@@ -455,6 +473,11 @@ export class Viewer3DElement extends HTMLElement {
     this.envRotationNumberEl = shadow.querySelector(".env-rotation-number") as HTMLInputElement;
     this.envAutoRotateEl = shadow.querySelector(".env-auto-rotate") as HTMLInputElement;
     this.envResetBtn = shadow.querySelector(".env-reset") as HTMLButtonElement;
+    this.modeGroupEl = shadow.querySelector(".mode-group") as HTMLElement;
+    this.animationGroupEl = shadow.querySelector(".animation-group") as HTMLElement;
+    this.outlinerGroupEl = shadow.querySelector(".outliner-group") as HTMLElement;
+    this.splatFlipGroupEl = this.flipBtn;
+    this.splatCenterGroupEl = this.centerBtn;
     this.modeTriggerBtn = shadow.querySelector(".mode-trigger-btn") as HTMLButtonElement;
     this.modeMenuEl = shadow.querySelector(".mode-menu") as HTMLElement;
     this.modeItems = Array.from(shadow.querySelectorAll(".mode-item")) as HTMLButtonElement[];
@@ -464,6 +487,8 @@ export class Viewer3DElement extends HTMLElement {
     this.infoTextureListEl = shadow.querySelector(".info-texture-list") as HTMLElement;
 
     this.homeBtn.addEventListener("click", () => this.resetCamera());
+    this.flipBtn.addEventListener("click", () => this.flipSplat());
+    this.centerBtn.addEventListener("click", () => this.centerSplatBounds());
     this.envBtn.addEventListener("click", () => this.setEnvPanelOpen(!this.envPanelEl.classList.contains("open")));
     this.bgBtn.addEventListener("click", () => {
       this.backgroundMode = this.backgroundMode === "hdri" ? "gradient" : "hdri";
@@ -521,6 +546,7 @@ export class Viewer3DElement extends HTMLElement {
   }
 
   get src(): string { return this.getAttribute("src") ?? ""; } set src(v: string) { v ? this.setAttribute("src", v) : this.removeAttribute("src"); }
+  get srcFileType(): string { return this.getAttribute("src-file-type") ?? ""; } set srcFileType(v: string) { v ? this.setAttribute("src-file-type", v) : this.removeAttribute("src-file-type"); }
   get ui(): "minimal" | "full" { return this.getAttribute("ui") === "full" ? "full" : "minimal"; } set ui(v: "minimal" | "full") { this.setAttribute("ui", v === "full" ? "full" : "minimal"); }
   get toolbarSide(): "left" | "right" { return this.getAttribute("toolbar-side") === "right" ? "right" : "left"; } set toolbarSide(v: "left" | "right") { this.setAttribute("toolbar-side", v === "right" ? "right" : "left"); }
   get toolbarVertical(): "top" | "center" { return this.getAttribute("toolbar-vertical") === "center" ? "center" : "top"; } set toolbarVertical(v: "top" | "center") { this.setAttribute("toolbar-vertical", v === "center" ? "center" : "top"); }
@@ -591,6 +617,7 @@ export class Viewer3DElement extends HTMLElement {
     this.resizeObserver.observe(this.rootEl);
     this.sceneBundle.updateSize();
     this.sceneBundle.start();
+    this.sceneBundle.setMovementSpeedScale(1);
     this.syncUi();
     this.syncToolbarSide();
     this.syncBackgroundUi();
@@ -606,14 +633,15 @@ export class Viewer3DElement extends HTMLElement {
     this.applyRenderMode(this.renderMode);
     this.updateModeUi();
     void this.applyEnvironment();
-    if (this.src) void this.loadFromSrc(this.src); else this.setStatus("idle", "Set src to load a model");
+    this.syncAssetUi();
+    if (this.src) void this.loadFromSrc(this.src); else this.setStatus("idle", "Set src to load an asset");
   }
   disconnectedCallback(): void { this.cancelHomeAnimation(); this.resizeObserver?.disconnect(); this.resizeObserver = null; this.clearModel(); this.sceneBundle?.setFrameUpdate(null); this.sceneBundle?.dispose(); this.sceneBundle = null; this.currentEnvironmentTexture = null; }
   dispose(): void { this.disconnectedCallback(); }
 
   attributeChangedCallback(name: string, _old: string | null, value: string | null): void {
     if (!this.isConnected) return;
-    if (name === "src") { if (!value) { this.clearModel(); this.setStatus("idle", "Set src to load a model"); } else void this.loadFromSrc(value); return; }
+    if (name === "src" || name === "src-file-type") { if (!this.src) { this.clearModel(); this.setStatus("idle", "Set src to load an asset"); } else void this.loadFromSrc(this.src); return; }
     if (name === "ui") { this.syncUi(); return; }
     if (name === "toolbar-side" || name === "toolbar-vertical") { this.syncToolbarSide(); return; }
     if (name === "render-mode") { this.applyRenderMode(this.renderMode); this.updateModeUi(); return; }
@@ -635,7 +663,21 @@ export class Viewer3DElement extends HTMLElement {
     info.textContent = details;
     this.statusEl.appendChild(info);
   }
-  private syncUi(): void { const full = this.ui === "full"; this.toolbarEl.classList.toggle("show", full); this.syncViewHelper(); if (!full) { this.setModeMenuOpen(false); this.setEnvPanelOpen(false); this.setAnimationPanelOpen(false); this.setOutlinerPanelOpen(false); this.setInfoPanelOpen(false); } }
+  private syncUi(): void { const full = this.ui === "full"; this.toolbarEl.classList.toggle("show", full); this.syncAssetUi(); this.syncViewHelper(); if (!full) { this.setModeMenuOpen(false); this.setEnvPanelOpen(false); this.setAnimationPanelOpen(false); this.setOutlinerPanelOpen(false); this.setInfoPanelOpen(false); } }
+  private syncAssetUi(): void {
+    const caps = this.currentAssetCapabilities;
+    const isSplat = this.currentAssetKind === "splat";
+    this.splatFlipGroupEl.style.display = isSplat ? "" : "none";
+    this.splatCenterGroupEl.style.display = isSplat ? "" : "none";
+    this.centerBtn.classList.toggle("active", isSplat && this.splatCenterToggleToOrigin);
+    this.modeGroupEl.style.display = caps.renderModes ? "" : "none";
+    this.animationGroupEl.style.display = caps.animations ? "" : "none";
+    this.outlinerGroupEl.style.display = caps.outliner ? "" : "none";
+    this.sceneBundle?.setMouseLookEnabled(isSplat);
+    if (!caps.renderModes) this.setModeMenuOpen(false);
+    if (!caps.animations) this.setAnimationPanelOpen(false);
+    if (!caps.outliner) this.setOutlinerPanelOpen(false);
+  }
   private syncToolbarSide(): void {
     this.toolbarEl.classList.toggle("right", this.toolbarSide === "right");
     this.toolbarEl.classList.toggle("center", this.toolbarVertical === "center");
@@ -737,6 +779,14 @@ export class Viewer3DElement extends HTMLElement {
   }
   private updateAnimationUi(): void {
     this.animationListEl.innerHTML = "";
+    if (!this.currentAssetCapabilities.animations) {
+      const empty = document.createElement("div");
+      empty.className = "anim-empty";
+      empty.textContent = "Not available for this asset";
+      this.animationStopBtn.style.display = "none";
+      this.animationListEl.appendChild(empty);
+      return;
+    }
     this.animationStopBtn.style.display = this.animationClips.length ? "" : "none";
     if (!this.animationClips.length) {
       const empty = document.createElement("div");
@@ -781,6 +831,13 @@ export class Viewer3DElement extends HTMLElement {
   }
   private rebuildOutlinerTree(): void {
     this.outlinerTreeEl.innerHTML = "";
+    if (!this.currentAssetCapabilities.outliner) {
+      const empty = document.createElement("div");
+      empty.className = "outliner-empty";
+      empty.textContent = "Not available for this asset";
+      this.outlinerTreeEl.appendChild(empty);
+      return;
+    }
     if (!this.modelRoot) {
       const empty = document.createElement("div");
       empty.className = "outliner-empty";
@@ -878,6 +935,50 @@ export class Viewer3DElement extends HTMLElement {
     this.outlinerBounds.setFromObject(node);
     if (this.outlinerBounds.isEmpty()) return;
     fitCameraToObject(this.sceneBundle.camera, this.sceneBundle.controls, node);
+  }
+  private flipSplat(): void {
+    if (this.currentAssetKind !== "splat" || !this.modelRoot) return;
+    this.modelRoot.rotateX(Math.PI);
+    this.modelRoot.updateMatrixWorld(true);
+  }
+  private moveCameraToPoint(worldPoint: Vector3): void {
+    if (!this.sceneBundle) return;
+    const { camera, controls } = this.sceneBundle;
+    const forward = new Vector3();
+    camera.getWorldDirection(forward);
+    if (forward.lengthSq() < 1e-6) {
+      forward.set(0, 0, -1);
+    } else {
+      forward.normalize();
+    }
+    const lookDistance = Math.max(camera.position.distanceTo(controls.target), 0.5);
+    camera.position.copy(worldPoint);
+    controls.target.copy(worldPoint).addScaledVector(forward, lookDistance);
+    controls.update();
+  }
+  private centerSplatBounds(): void {
+    if (this.currentAssetKind !== "splat" || !this.modelRoot || !this.sceneBundle) return;
+    const splatRoot = this.modelRoot as Object3D & { getBoundingBox?: (centersOnly?: boolean) => Box3 };
+    if (this.splatCenterToggleToOrigin) {
+      this.splatCenterToggleToOrigin = false;
+      this.centerBtn.classList.remove("active");
+      this.moveCameraToPoint(new Vector3(0, 0, 0));
+      return;
+    }
+    if (typeof splatRoot.getBoundingBox !== "function") return;
+    let localBounds: Box3;
+    try {
+      localBounds = splatRoot.getBoundingBox(false);
+    } catch {
+      return;
+    }
+    if (localBounds.isEmpty()) return;
+    splatRoot.updateWorldMatrix(true, false);
+    localBounds.getCenter(this.outlinerCenter);
+    this.outlinerCenter.applyMatrix4(splatRoot.matrixWorld);
+    this.splatCenterToggleToOrigin = true;
+    this.centerBtn.classList.add("active");
+    this.moveCameraToPoint(this.outlinerCenter);
   }
 
   private selectedEnvOption(): EnvOption | null {
@@ -1019,11 +1120,18 @@ export class Viewer3DElement extends HTMLElement {
     this.unlitMeshMaterials.forEach(disposeMaterialEntry);
     this.wireframeMeshMaterials.forEach(disposeMaterialEntry);
     this.unlitMeshMaterials.clear(); this.wireframeMeshMaterials.clear(); this.originalMeshMaterials.clear();
-    disposeObject3D(this.modelRoot);
+    if (this.currentAssetDispose) this.currentAssetDispose();
+    else disposeObject3D(this.modelRoot);
     this.modelRoot = null;
+    this.currentAssetKind = "mesh";
+    this.currentAssetCapabilities = MESH_CAPABILITIES;
+    this.currentAssetDispose = null;
     this.modelStats = { triangles: 0, vertices: 0, textures: [] };
+    this.splatCenterToggleToOrigin = false;
     this.outlinerSelectedUuid = "";
     this.outlinerExpanded.clear();
+    this.sceneBundle?.setMovementSpeedScale(1);
+    this.syncAssetUi();
     this.rebuildOutlinerTree();
     this.updateInfoUi();
   }
@@ -1043,13 +1151,14 @@ export class Viewer3DElement extends HTMLElement {
     this.unlitMeshMaterials.set(node.uuid, mats); return mats;
   }
   private applyRenderMode(mode: RenderMode): void {
+    if (!this.currentAssetCapabilities.renderModes) return;
     if (!this.modelRoot) return;
     this.restoreOriginalMaterials(this.modelRoot); this.setWireframe(this.modelRoot, false);
     if (mode === "normals") this.modelRoot.traverse((n) => { const mesh = n as Object3D & { isMesh?: boolean; material?: Material | Material[] }; if (mesh.isMesh) mesh.material = this.normalMaterial; });
     else if (mode === "unlit") this.modelRoot.traverse((n) => { const mesh = n as Object3D & { isMesh?: boolean; uuid: string; material?: Material | Material[] }; if (!mesh.isMesh) return; const m = this.getUnlit(mesh); if (m) mesh.material = m; });
     else if (mode === "wireframe") this.setWireframe(this.modelRoot, true);
   }
-  private updateModeUi(): void { const mode = this.renderMode; this.modeItems.forEach((b) => { const active = b.dataset.mode === mode; b.classList.toggle("active", active); b.setAttribute("aria-pressed", active ? "true" : "false"); }); this.modeTriggerBtn.classList.toggle("active", mode !== "original"); }
+  private updateModeUi(): void { const mode = this.renderMode; this.modeItems.forEach((b) => { const active = this.currentAssetCapabilities.renderModes && b.dataset.mode === mode; b.classList.toggle("active", active); b.setAttribute("aria-pressed", active ? "true" : "false"); }); this.modeTriggerBtn.classList.toggle("active", this.currentAssetCapabilities.renderModes && mode !== "original"); }
   private captureHome(): void { if (!this.sceneBundle) return; const { camera, controls } = this.sceneBundle; this.homeView.position = { x: camera.position.x, y: camera.position.y, z: camera.position.z }; this.homeView.target = { x: controls.target.x, y: controls.target.y, z: controls.target.z }; this.homeView.minDistance = controls.minDistance; this.homeView.maxDistance = controls.maxDistance; }
   private animateCameraTo(
     toCamera: { x: number; y: number; z: number },
@@ -1164,25 +1273,36 @@ export class Viewer3DElement extends HTMLElement {
   private async loadFromSrc(src: string): Promise<void> {
     if (!this.sceneBundle) return;
     const token = ++this.loadToken;
-    this.setStatus("loading", "Loading model...");
+    this.setStatus("loading", "Loading asset...");
     this.clearModel();
     try {
-      const loaded = await loadGlb(src);
-      if (token !== this.loadToken) { disposeObject3D(loaded.root); return; }
+      const loaded = await loadModel(src, this.srcFileType || null);
+      if (token !== this.loadToken) {
+        if (loaded.dispose) loaded.dispose();
+        else disposeObject3D(loaded.root);
+        return;
+      }
       this.modelRoot = loaded.root;
-      this.animationMixer = new AnimationMixer(loaded.root);
+      this.currentAssetKind = loaded.kind;
+      this.currentAssetCapabilities = loaded.capabilities;
+      this.currentAssetDispose = loaded.dispose ?? null;
+      this.animationMixer = loaded.capabilities.animations ? new AnimationMixer(loaded.root) : null;
       this.animationClips = loaded.animations;
       this.stopActiveAnimation();
       this.updateAnimationUi();
+      this.syncAssetUi();
       this.sceneBundle.scene.add(loaded.root);
-      this.cacheOriginalMaterials(loaded.root);
-      this.modelStats = collectModelStats(loaded.root);
-      this.outlinerSelectedUuid = loaded.root.uuid;
+      if (loaded.capabilities.renderModes || loaded.capabilities.textureInfo || loaded.capabilities.outliner) {
+        this.cacheOriginalMaterials(loaded.root);
+      }
+      this.modelStats = loaded.kind === "mesh" ? collectModelStats(loaded.root) : { triangles: 0, vertices: 0, textures: [] };
+      this.outlinerSelectedUuid = loaded.capabilities.outliner ? loaded.root.uuid : "";
       this.outlinerExpanded.clear();
-      this.outlinerExpanded.add(loaded.root.uuid);
+      if (loaded.capabilities.outliner) this.outlinerExpanded.add(loaded.root.uuid);
       this.rebuildOutlinerTree();
       this.updateInfoUi();
       this.sceneBundle.updateSize();
+      this.sceneBundle.setMovementSpeedScale(getObjectMovementSpeedScale(loaded.root));
       fitCameraToObject(this.sceneBundle.camera, this.sceneBundle.controls, loaded.root);
       this.captureHome();
       this.applyRenderMode(this.renderMode);
@@ -1191,7 +1311,7 @@ export class Viewer3DElement extends HTMLElement {
       this.setStatus("ready", "");
     } catch (e) {
       if (token !== this.loadToken) return;
-      this.setStatus("error", "Failed to load model.", e instanceof Error ? e.message : "unknown error");
+      this.setStatus("error", "Failed to load asset.", e instanceof Error ? e.message : "unknown error");
     }
   }
 }

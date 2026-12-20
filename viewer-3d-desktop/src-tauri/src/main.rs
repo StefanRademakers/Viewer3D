@@ -48,10 +48,23 @@ fn save_thumbnail_next_to_model(
   Ok(out_path.to_string_lossy().to_string())
 }
 
+fn is_supported_model_arg(arg: &str) -> bool {
+  let lower = arg.to_lowercase();
+  lower.ends_with(".glb")
+    || lower.ends_with(".gltf")
+    || lower.ends_with(".fbx")
+    || lower.ends_with(".ply")
+    || lower.ends_with(".spz")
+    || lower.ends_with(".splat")
+    || lower.ends_with(".ksplat")
+    || lower.ends_with(".pcsogs")
+    || lower.ends_with(".sog")
+}
+
 fn main() {
   let launch_file = std::env::args()
     .skip(1)
-    .find(|arg| arg.to_lowercase().ends_with(".glb"));
+    .find(|arg| is_supported_model_arg(arg));
 
   tauri::Builder::default()
     .invoke_handler(tauri::generate_handler![read_file_base64, save_thumbnail_next_to_model])

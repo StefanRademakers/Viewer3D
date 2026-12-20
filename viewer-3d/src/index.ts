@@ -1,10 +1,16 @@
 import { Viewer3DElement } from "./Viewer3DElement";
 
 declare global {
+  interface Window {
+    __VIEWER3D_BUILD__?: "mesh" | "full";
+  }
+
   interface HTMLElementTagNameMap {
     "viewer-3d": Viewer3DElement;
   }
 }
+
+window.__VIEWER3D_BUILD__ = "mesh";
 
 if (!customElements.get("viewer-3d")) {
   customElements.define("viewer-3d", Viewer3DElement);

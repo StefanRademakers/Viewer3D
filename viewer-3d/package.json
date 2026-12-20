@@ -4,11 +4,16 @@
   "private": true,
   "description": "Standalone <viewer-3d> web component bundle",
   "scripts": {
-    "build": "esbuild src/index.ts --bundle --format=iife --target=es2019 --global-name=Viewer3D --minify --outfile=dist/viewer-3d.v0.1.0.js",
-    "build:debug": "esbuild src/index.ts --bundle --format=iife --target=es2019 --global-name=Viewer3D --outfile=dist/viewer-3d.v0.1.0.js",
-    "build:watch": "esbuild src/index.ts --bundle --format=iife --target=es2019 --global-name=Viewer3D --outfile=dist/viewer-3d.v0.1.0.js --watch"
+    "build": "npm run build:mesh",
+    "build:mesh": "esbuild src/index.ts --bundle --format=iife --target=es2019 --global-name=Viewer3D --minify --outfile=dist/viewer-3d.v0.1.0.js",
+    "build:mesh:debug": "esbuild src/index.ts --bundle --format=iife --target=es2019 --global-name=Viewer3D --outfile=dist/viewer-3d.v0.1.0.js",
+    "build:mesh:watch": "esbuild src/index.ts --bundle --format=iife --target=es2019 --global-name=Viewer3D --outfile=dist/viewer-3d.v0.1.0.js --watch",
+    "build:full": "esbuild src/index-full.ts --bundle --format=iife --target=es2019 --global-name=Viewer3D --minify --outfile=dist/viewer-3d-full.v0.1.0.js",
+    "build:full:debug": "esbuild src/index-full.ts --bundle --format=iife --target=es2019 --global-name=Viewer3D --outfile=dist/viewer-3d-full.v0.1.0.js",
+    "build:all": "npm run build:mesh && npm run build:full"
   },
   "dependencies": {
+    "@sparkjsdev/spark": "^0.1.10",
     "three": "^0.181.0"
   },
   "devDependencies": {

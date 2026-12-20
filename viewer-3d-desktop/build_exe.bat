@@ -3,8 +3,8 @@ setlocal
 
 cd /d "%~dp0"
 
-echo [desktop] Building web viewer bundle...
-call ..\viewer-3d\build.bat
+echo [desktop] Building full web viewer bundle...
+call ..\viewer-3d\build_full.bat
 if errorlevel 1 (
   echo [desktop] Web viewer build failed.
   exit /b 1

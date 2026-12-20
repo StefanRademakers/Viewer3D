@@ -1,5 +1,6 @@
-import type { AnimationClip, Group, PerspectiveCamera, Scene, WebGLRenderer } from "three";
+import type { PerspectiveCamera, Scene, WebGLRenderer } from "three";
 import type { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+export type { LoadedAsset, AssetKind, ViewerAssetCapabilities } from "./assetSupport";
 
 export type ViewerState = "idle" | "loading" | "ready" | "error";
 export type RenderMode = "original" | "unlit" | "normals" | "wireframe";
@@ -10,6 +11,8 @@ export interface SceneBundle {
   camera: PerspectiveCamera;
   controls: OrbitControls;
   setAutoRotate: (enabled: boolean) => void;
+  setMouseLookEnabled: (enabled: boolean) => void;
+  setMovementSpeedScale: (value: number) => void;
   setAmbientIntensity: (value: number) => void;
   setViewHelperVisible: (enabled: boolean) => void;
   handleViewHelperClick: (event: PointerEvent) => boolean;
@@ -18,9 +21,4 @@ export interface SceneBundle {
   start: () => void;
   stop: () => void;
   dispose: () => void;
-}
-
-export interface LoadedModel {
-  root: Group;
-  animations: AnimationClip[];
 }

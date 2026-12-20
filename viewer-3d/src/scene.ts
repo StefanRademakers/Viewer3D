@@ -25,6 +25,8 @@ export function createScene(mount: HTMLElement): SceneBundle {
   renderer.domElement.style.width = "100%";
   renderer.domElement.style.height = "100%";
   renderer.domElement.style.display = "block";
+  renderer.domElement.tabIndex = 0;
+  renderer.domElement.setAttribute("aria-label", "3D viewer canvas");
 
   mount.appendChild(renderer.domElement);
 
@@ -78,6 +80,12 @@ export function createScene(mount: HTMLElement): SceneBundle {
   function setAutoRotate(enabled: boolean): void {
     allowAutoRotate = enabled;
   }
+  function setMouseLookEnabled(enabled: boolean): void {
+    controls.setMouseLookEnabled?.(enabled);
+  }
+  function setMovementSpeedScale(value: number): void {
+    controls.setKeyboardSpeedScale?.(value);
+  }
   function setAmbientIntensity(value: number): void {
     ambientLight.intensity = Math.max(0, value);
   }
@@ -125,6 +133,8 @@ export function createScene(mount: HTMLElement): SceneBundle {
     camera,
     controls,
     setAutoRotate,
+    setMouseLookEnabled,
+    setMovementSpeedScale,
     setAmbientIntensity,
     setViewHelperVisible,
     handleViewHelperClick,

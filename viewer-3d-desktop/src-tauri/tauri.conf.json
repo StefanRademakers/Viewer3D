@@ -43,10 +43,66 @@
     "fileAssociations": [
       {
         "ext": ["glb"],
-        "name": "GLB Model",
-        "description": "glTF Binary Model",
+        "name": "GLB Asset",
+        "description": "GLB 3D mesh asset",
         "role": "Viewer",
-        "mimeType": "model/gltf-binary"
+        "mimeType": "application/octet-stream"
+      },
+      {
+        "ext": ["gltf"],
+        "name": "GLTF Asset",
+        "description": "GLTF 3D mesh asset",
+        "role": "Viewer",
+        "mimeType": "application/octet-stream"
+      },
+      {
+        "ext": ["fbx"],
+        "name": "FBX Asset",
+        "description": "FBX 3D mesh asset",
+        "role": "Viewer",
+        "mimeType": "application/octet-stream"
+      },
+      {
+        "ext": ["ply"],
+        "name": "PLY Splat Asset",
+        "description": "PLY Gaussian splat asset",
+        "role": "Viewer",
+        "mimeType": "application/octet-stream"
+      },
+      {
+        "ext": ["spz"],
+        "name": "SPZ Splat Asset",
+        "description": "SPZ Gaussian splat asset",
+        "role": "Viewer",
+        "mimeType": "application/octet-stream"
+      },
+      {
+        "ext": ["splat"],
+        "name": "SPLAT Asset",
+        "description": "Antimatter SPLAT asset",
+        "role": "Viewer",
+        "mimeType": "application/octet-stream"
+      },
+      {
+        "ext": ["ksplat"],
+        "name": "KSPLAT Asset",
+        "description": "KSPLAT Gaussian splat asset",
+        "role": "Viewer",
+        "mimeType": "application/octet-stream"
+      },
+      {
+        "ext": ["pcsogs"],
+        "name": "PCSOGS Asset",
+        "description": "PlayCanvas SOGS asset",
+        "role": "Viewer",
+        "mimeType": "application/octet-stream"
+      },
+      {
+        "ext": ["sog"],
+        "name": "SOG Asset",
+        "description": "PlayCanvas zipped SOG asset",
+        "role": "Viewer",
+        "mimeType": "application/octet-stream"
       }
     ]
   }
